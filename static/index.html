@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RevPilot — AI Revenue Recovery Agent</title>
+  <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Custom Stylesheet -->
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body class="min-h-screen flex antialiased">
+
+  <!-- =========================================================
+       1. LEFT SIDEBAR (Stripe / Linear Style)
+       ========================================================= -->
+  <aside class="w-64 bg-[var(--bg-sidebar)] border-r border-[var(--border)] flex flex-col shrink-0 min-h-screen sticky top-0 h-screen z-30 transition-colors">
+    
+    <!-- Sidebar Brand -->
+    <div class="p-5 border-b border-[var(--border)] flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center text-white font-bold shadow-md shadow-indigo-500/20">
+          <i data-lucide="zap" class="w-5 h-5 fill-white/20"></i>
+        </div>
+        <div>
+          <div class="text-base font-extrabold text-[var(--text-main)] tracking-tight">RevPilot</div>
+          <span class="text-[10px] font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded border border-emerald-500/20">
+            AI Agent Active
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Navigation Links -->
+    <div class="p-4 space-y-1 flex-1 overflow-y-auto">
+      <div class="text-[10px] font-bold uppercase tracking-wider text-[var(--text-dim)] px-2 py-1">Navigation</div>
+      
+      <button id="tabNavQueue" onclick="switchView('queue')" class="nav-item active w-full">
+        <i data-lucide="layers" class="w-4 h-4"></i>
+        <span class="flex-1 text-left">Recovery Queue</span>
+        <span id="tabCountQueue" class="text-[10px] px-1.5 py-0.5 rounded-full bg-[var(--bg-subtle)] font-bold">0</span>
+      </button>
+
+      <button id="tabNavAnalytics" onclick="switchView('analytics')" class="nav-item w-full">
+        <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+        <span class="flex-1 text-left">Revenue Analytics</span>
+      </button>
+
+      <button id="tabNavCustomers" onclick="switchView('customers')" class="nav-item w-full">
+        <i data-lucide="users" class="w-4 h-4"></i>
+        <span class="flex-1 text-left">Customer Directory</span>
+        <span id="tabCountCustomers" class="text-[10px] px-1.5 py-0.5 rounded-full bg-[var(--bg-subtle)] font-bold">10</span>
+      </button>
+
+      <button id="tabNavLogs" onclick="switchView('logs')" class="nav-item w-full">
+        <i data-lucide="scroll-text" class="w-4 h-4"></i>
+        <span class="flex-1 text-left">Audit Trail</span>
+      </button>
+
+      <!-- Quick Test Cases Section in Sidebar -->
+      <div class="pt-5">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-[var(--text-dim)] px-2 py-1 mb-1">
+          Demo Presets (Spec)
+        </div>
+        <div class="space-y-1.5">
+          <button onclick="triggerPresetCase('Rahul', 2999, 'insufficient_balance', 8, 0)" class="preset-button w-full">
+            <div class="flex items-center justify-between font-bold text-[var(--text-main)]">
+              <span>Rahul</span>
+              <span class="text-emerald-600 font-mono">₹2,999</span>
+            </div>
+            <div class="text-[10px] text-[var(--text-muted)]">Low Bal • 87 Score (Retry)</div>
+          </button>
+
+          <button onclick="triggerPresetCase('Amit', 4999, 'expired_card', 5, 1)" class="preset-button w-full">
+            <div class="flex items-center justify-between font-bold text-[var(--text-main)]">
+              <span>Amit</span>
+              <span class="text-amber-600 font-mono">₹4,999</span>
+            </div>
+            <div class="text-[10px] text-[var(--text-muted)]">Expired Card • Update Link</div>
+          </button>
+
+          <button onclick="triggerPresetCase('Ravi', 899, 'bank_error', 12, 0)" class="preset-button w-full">
+            <div class="flex items-center justify-between font-bold text-[var(--text-main)]">
+              <span>Ravi</span>
+              <span class="text-emerald-600 font-mono">₹899</span>
+            </div>
+            <div class="text-[10px] text-[var(--text-muted)]">Bank Error • 91 Score (Retry)</div>
+          </button>
+
+          <button onclick="triggerPresetCase('Neha', 9999, 'repeated_failures', 0, 3)" class="preset-button w-full">
+            <div class="flex items-center justify-between font-bold text-[var(--text-main)]">
+              <span>Neha</span>
+              <span class="text-rose-600 font-mono">₹9,999</span>
+            </div>
+            <div class="text-[10px] text-[var(--text-muted)]">3 Declines • Stop Recovery</div>
+          </button>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Sidebar Footer (Theme Toggle & Agent Status) -->
+    <div class="p-4 border-t border-[var(--border)] space-y-2">
+      <div class="flex items-center justify-between text-xs">
+        <span class="font-semibold text-[var(--text-muted)]">Appearance</span>
+        <button onclick="toggleTheme()" class="btn-secondary-action p-1.5 text-xs rounded-lg" title="Toggle Light / Dark Mode">
+          <i id="themeIcon" data-lucide="moon" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-2.5 rounded-lg bg-[var(--bg-subtle)] text-[11px] text-[var(--text-muted)]">
+        <div class="font-bold text-[var(--text-main)] flex items-center gap-1.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Engine Online
+        </div>
+        <div class="text-[10px] mt-0.5">FastAPI + SQLite + Heuristic AI</div>
+      </div>
+    </div>
+
+  </aside>
+
+  <!-- =========================================================
+       2. MAIN CONTENT AREA
+       ========================================================= -->
+  <div class="flex-1 flex flex-col min-w-0 overflow-y-auto">
+    
+    <!-- Top Bar -->
+    <header class="h-16 bg-[var(--bg-card)] border-b border-[var(--border)] px-6 flex items-center justify-between sticky top-0 z-20 transition-colors">
+      
+      <!-- Breadcrumb -->
+      <div class="flex items-center space-x-2 text-xs text-[var(--text-muted)]">
+        <span class="font-medium">Dashboard</span>
+        <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+        <span id="breadcrumbTitle" class="font-bold text-[var(--text-main)]">Payment Recovery Queue</span>
+      </div>
+
+      <!-- Action Toolbar -->
+      <div class="flex items-center space-x-2.5">
+        <button id="btnAutoRecover" onclick="runBatchRecovery()" class="btn-primary-action">
+          <i data-lucide="zap" class="w-4 h-4"></i>
+          <span>Auto-Recover All</span>
+        </button>
+
+        <button onclick="openWebhookModal()" class="btn-secondary-action">
+          <i data-lucide="plus" class="w-4 h-4 text-indigo-500"></i>
+          <span class="hidden sm:inline">Simulate Payment</span>
+        </button>
+
+        <button onclick="advanceAllSimulations()" title="Simulate Bank/Customer Resolution" class="btn-secondary-action">
+          <i data-lucide="play" class="w-4 h-4 text-emerald-500"></i>
+          <span class="hidden sm:inline">Advance Outcomes</span>
+        </button>
+
+        <button onclick="generateRandomPayment()" title="Generate Random Payment Failure" class="btn-secondary-action p-2">
+          <i data-lucide="shuffle" class="w-4 h-4"></i>
+        </button>
+
+        <button onclick="resetDataset()" title="Reset to Sample Dataset" class="btn-secondary-action p-2 text-[var(--text-muted)] hover:text-rose-500">
+          <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+    </header>
+
+    <!-- Page Content Body -->
+    <main class="p-6 sm:p-8 space-y-6 max-w-7xl w-full">
+      
+      <!-- 4 KPI SUMMARY CARDS -->
+      <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        
+        <!-- Card 1: Total Failed -->
+        <div class="kpi-card-fintech">
+          <div class="flex items-center justify-between text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">
+            <span>Total Failed Revenue</span>
+            <div class="p-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400">
+              <i data-lucide="trending-down" class="w-4 h-4"></i>
+            </div>
+          </div>
+          <div class="mt-3">
+            <div id="kpiTotalFailed" class="text-2xl sm:text-3xl font-extrabold text-[var(--text-main)] font-mono">₹0</div>
+            <div class="text-xs text-[var(--text-muted)] mt-1 flex items-center gap-1 font-medium">
+              <span id="kpiFailedCount" class="font-bold text-[var(--text-main)]">0</span> failed transactions
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 2: Potential Recovery -->
+        <div class="kpi-card-fintech">
+          <div class="flex items-center justify-between text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">
+            <span>Potential Recovery</span>
+            <div class="p-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400">
+              <i data-lucide="target" class="w-4 h-4"></i>
+            </div>
+          </div>
+          <div class="mt-3">
+            <div id="kpiPotentialRecovery" class="text-2xl sm:text-3xl font-extrabold text-amber-600 dark:text-amber-400 font-mono">₹0</div>
+            <div class="text-xs text-[var(--text-muted)] mt-1 flex items-center gap-1 font-medium">
+              <span id="kpiActiveCount" class="font-bold text-amber-600 dark:text-amber-400">0</span> active recovery cases
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 3: Recovered Revenue -->
+        <div class="kpi-card-fintech border-emerald-500/30 bg-emerald-50/40 dark:bg-emerald-950/15">
+          <div class="flex items-center justify-between text-xs font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">
+            <span class="flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
+              Recovered Revenue
+            </span>
+            <div class="p-1.5 rounded-lg bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300">
+              <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+            </div>
+          </div>
+          <div class="mt-3">
+            <div id="kpiRecoveredRevenue" class="text-2xl sm:text-3xl font-extrabold text-emerald-600 dark:text-emerald-400 font-mono">₹0</div>
+            <div class="text-xs text-emerald-700 dark:text-emerald-400/80 mt-1 font-medium">
+              Salvaged by AI Agent actions
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 4: Recovery Rate -->
+        <div class="kpi-card-fintech">
+          <div class="flex items-center justify-between text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">
+            <span>Recovery Rate</span>
+            <div class="p-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400">
+              <i data-lucide="pie-chart" class="w-4 h-4"></i>
+            </div>
+          </div>
+          <div class="mt-3 flex items-baseline justify-between">
+            <div>
+              <div id="kpiRecoveryRate" class="text-2xl sm:text-3xl font-extrabold text-indigo-600 dark:text-indigo-400 font-mono">0.0%</div>
+              <div class="text-xs text-[var(--text-muted)] mt-1 font-medium">
+                Saved Surcharges: <span id="kpiSavedFees" class="font-bold text-[var(--text-main)] font-mono">₹0</span>
+              </div>
+            </div>
+            <span id="kpiStoppedCountBadge" class="px-2 py-0.5 rounded text-[11px] font-bold bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-500/20">
+              0 Stopped
+            </span>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- =========================================================
+           VIEW 1: RECOVERY QUEUE TAB
+           ========================================================= -->
+      <div id="viewQueue" class="view-panel space-y-4">
+        
+        <div class="card-box">
+          
+          <!-- Table Controls Bar -->
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-[var(--border)]">
+            <div>
+              <h2 class="text-base font-bold text-[var(--text-main)]">Payment Recovery Queue</h2>
+              <p class="text-xs text-[var(--text-muted)]">Live failed transactions analyzed with predictive AI recovery scores</p>
+            </div>
+
+            <!-- Filters -->
+            <div class="flex flex-wrap items-center gap-2.5">
+              <div class="relative min-w-[220px]">
+                <i data-lucide="search" class="w-4 h-4 absolute left-3 top-2.5 text-[var(--text-dim)]"></i>
+                <input 
+                  type="text" 
+                  id="tableSearch" 
+                  placeholder="Search customer, ID, reason..." 
+                  oninput="filterTable()"
+                  class="input-clean w-full pl-9"
+                >
+              </div>
+
+              <select id="filterScore" onchange="filterTable()" class="input-clean font-semibold cursor-pointer text-xs">
+                <option value="">All Scores (0–100)</option>
+                <option value="HIGH">🟢 High Probability (70–100)</option>
+                <option value="MEDIUM">🟡 Medium Probability (40–69)</option>
+                <option value="LOW">🔴 Low / Stop (&lt;40)</option>
+              </select>
+
+              <button onclick="loadPayments()" class="btn-secondary-action p-2" title="Refresh Table">
+                <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Status Filter Tabs -->
+          <div class="flex items-center space-x-1 overflow-x-auto pt-3 pb-2 text-xs scrollbar-none">
+            <button onclick="setStatusFilter('')" class="filter-tab active" data-status="">All Cases</button>
+            <button onclick="setStatusFilter('ACTION_RECOMMENDED')" class="filter-tab" data-status="ACTION_RECOMMENDED">Action Recommended</button>
+            <button onclick="setStatusFilter('RETRY_SCHEDULED')" class="filter-tab" data-status="RETRY_SCHEDULED">Retry Scheduled</button>
+            <button onclick="setStatusFilter('UPDATE_REQUESTED')" class="filter-tab" data-status="UPDATE_REQUESTED">Card Update Sent</button>
+            <button onclick="setStatusFilter('REMINDER_SENT')" class="filter-tab" data-status="REMINDER_SENT">Reminder Sent</button>
+            <button onclick="setStatusFilter('RECOVERED')" class="filter-tab" data-status="RECOVERED">Recovered</button>
+            <button onclick="setStatusFilter('RECOVERY_STOPPED')" class="filter-tab" data-status="RECOVERY_STOPPED">Stopped</button>
+          </div>
+
+          <!-- Data Table -->
+          <div class="overflow-x-auto mt-3 rounded-xl border border-[var(--border)]">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-[var(--bg-subtle)] text-[var(--text-muted)] uppercase tracking-wider font-bold border-b border-[var(--border)]">
+                <tr>
+                  <th class="px-4 py-3">Case ID</th>
+                  <th class="px-4 py-3">Customer & Profile</th>
+                  <th class="px-4 py-3">Amount</th>
+                  <th class="px-4 py-3">Failure Reason</th>
+                  <th class="px-4 py-3">AI Score</th>
+                  <th class="px-4 py-3">Recommendation</th>
+                  <th class="px-4 py-3">Status</th>
+                  <th class="px-4 py-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="paymentsTableBody" class="divide-y divide-[var(--border)] text-[var(--text-main)]">
+                <!-- Populated dynamically -->
+              </tbody>
+            </table>
+          </div>
+
+        </div>
+
+      </div>
+
+      <!-- =========================================================
+           VIEW 2: EXECUTIVE ANALYTICS TAB
+           ========================================================= -->
+      <div id="viewAnalytics" class="view-panel hidden space-y-6">
+        
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          
+          <div class="card-box">
+            <h3 class="text-sm font-bold text-[var(--text-main)] mb-4 flex items-center space-x-2">
+              <i data-lucide="donut" class="w-4 h-4 text-indigo-600 dark:text-indigo-400"></i>
+              <span>Pipeline Status Distribution</span>
+            </h3>
+            <div class="relative h-60 w-full flex items-center justify-center">
+              <canvas id="chartStatus"></canvas>
+            </div>
+          </div>
+
+          <div class="card-box lg:col-span-2">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="text-sm font-bold text-[var(--text-main)] flex items-center space-x-2">
+                <i data-lucide="bar-chart-3" class="w-4 h-4 text-emerald-600 dark:text-emerald-400"></i>
+                <span>Recovered vs Failed Revenue by Reason</span>
+              </h3>
+              <span class="text-xs text-[var(--text-muted)] font-mono">INR (₹)</span>
+            </div>
+            <div class="relative h-60 w-full">
+              <canvas id="chartReasons"></canvas>
+            </div>
+          </div>
+
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="p-5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-500/30 flex items-center justify-between">
+            <div>
+              <div class="text-xs font-bold text-emerald-800 dark:text-emerald-400 uppercase tracking-wider">High Probability (70–100)</div>
+              <div id="statHighTierCount" class="text-2xl font-extrabold text-[var(--text-main)] mt-1">0 Cases</div>
+              <div id="statHighTierAmount" class="text-xs text-emerald-700 dark:text-emerald-300 font-mono mt-0.5">₹0 value</div>
+            </div>
+            <div class="p-3 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+              <i data-lucide="trending-up" class="w-6 h-6"></i>
+            </div>
+          </div>
+
+          <div class="p-5 rounded-2xl bg-amber-50 dark:bg-amber-950/20 border border-amber-500/30 flex items-center justify-between">
+            <div>
+              <div class="text-xs font-bold text-amber-800 dark:text-amber-400 uppercase tracking-wider">Medium Probability (40–69)</div>
+              <div id="statMedTierCount" class="text-2xl font-extrabold text-[var(--text-main)] mt-1">0 Cases</div>
+              <div id="statMedTierAmount" class="text-xs text-amber-700 dark:text-amber-300 font-mono mt-0.5">₹0 value</div>
+            </div>
+            <div class="p-3 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
+              <i data-lucide="clock" class="w-6 h-6"></i>
+            </div>
+          </div>
+
+          <div class="p-5 rounded-2xl bg-rose-50 dark:bg-rose-950/20 border border-rose-500/30 flex items-center justify-between">
+            <div>
+              <div class="text-xs font-bold text-rose-800 dark:text-rose-400 uppercase tracking-wider">Stopped / Low Risk (&lt;40)</div>
+              <div id="statLowTierCount" class="text-2xl font-extrabold text-[var(--text-main)] mt-1">0 Cases</div>
+              <div id="statLowTierAmount" class="text-xs text-rose-700 dark:text-rose-300 font-mono mt-0.5">₹0 value</div>
+            </div>
+            <div class="p-3 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400">
+              <i data-lucide="shield-x" class="w-6 h-6"></i>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- =========================================================
+           VIEW 3: CUSTOMER DIRECTORY TAB
+           ========================================================= -->
+      <div id="viewCustomers" class="view-panel hidden space-y-4">
+        
+        <div class="card-box">
+          <div class="flex items-center justify-between pb-4 border-b border-[var(--border)]">
+            <div>
+              <h2 class="text-base font-bold text-[var(--text-main)]">Customer Trust Directory</h2>
+              <p class="text-xs text-[var(--text-muted)]">Customer reliability grading, lifetime transaction value, and historical win rates</p>
+            </div>
+            <button onclick="loadCustomers()" class="btn-secondary-action px-3.5 py-1.5 text-xs">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+              <span>Refresh</span>
+            </button>
+          </div>
+
+          <div class="overflow-x-auto mt-3 rounded-xl border border-[var(--border)]">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-[var(--bg-subtle)] text-[var(--text-muted)] uppercase tracking-wider font-bold border-b border-[var(--border)]">
+                <tr>
+                  <th class="px-4 py-3">Customer Name & ID</th>
+                  <th class="px-4 py-3">Contact</th>
+                  <th class="px-4 py-3">Trust Tier</th>
+                  <th class="px-4 py-3">Success / Fail</th>
+                  <th class="px-4 py-3">Lifetime Spend</th>
+                  <th class="px-4 py-3">Invoices</th>
+                  <th class="px-4 py-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="customersTableBody" class="divide-y divide-[var(--border)] text-[var(--text-main)]">
+                <!-- Populated dynamically -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- =========================================================
+           VIEW 4: LIVE AUDIT STREAM TAB
+           ========================================================= -->
+      <div id="viewLogs" class="view-panel hidden space-y-4">
+        
+        <div class="card-box">
+          <div class="flex items-center justify-between pb-4 border-b border-[var(--border)]">
+            <div>
+              <h2 class="text-base font-bold text-[var(--text-main)]">Live AI Action Audit Trail</h2>
+              <p class="text-xs text-[var(--text-muted)]">Chronological audit record of all automated decisions, manual overrides, and simulations</p>
+            </div>
+            <button onclick="loadLogs()" class="btn-secondary-action px-3.5 py-1.5 text-xs">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+              <span>Refresh</span>
+            </button>
+          </div>
+
+          <div id="liveAuditStreamContainer" class="space-y-2.5 mt-4 max-h-[600px] overflow-y-auto pr-1">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+
+      </div>
+
+    </main>
+
+  </div>
+
+  <!-- =========================================================
+       MODAL: CASE DETAILS & AI REASONING
+       ========================================================= -->
+  <div id="modalDetails" class="modal-overlay hidden">
+    <div class="modal-dialog max-w-xl">
+      
+      <div class="p-5 border-b border-[var(--border)] flex items-center justify-between bg-[var(--bg-subtle)]">
+        <div class="flex items-center space-x-2.5">
+          <div class="p-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400">
+            <i data-lucide="file-text" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h3 id="modalDetailTitle" class="text-sm font-bold text-[var(--text-main)]">Payment Case Details</h3>
+            <span id="modalDetailSubtitle" class="text-[11px] text-[var(--text-muted)] font-mono">PAY101</span>
+          </div>
+        </div>
+        <button onclick="closeDetailsModal()" class="p-1 rounded-md text-[var(--text-muted)] hover:text-[var(--text-main)]">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="p-6 space-y-4 max-h-[75vh] overflow-y-auto text-xs">
+        
+        <div class="p-4 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border)] flex items-center justify-between">
+          <div class="flex items-center space-x-3">
+            <div id="modalScoreVal" class="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 font-mono">87/100</div>
+            <div>
+              <div class="text-[10px] text-[var(--text-muted)] uppercase font-bold">AI Recommended Action</div>
+              <div id="modalActionBadge" class="text-sm font-bold text-[var(--text-main)]">RETRY_LATER</div>
+            </div>
+          </div>
+          <button id="modalBtnExecute" onclick="executeModalAction()" class="btn-primary-action">
+            <i data-lucide="zap" class="w-3.5 h-3.5"></i>
+            <span>Execute Action</span>
+          </button>
+        </div>
+
+        <div class="p-4 rounded-xl bg-indigo-50 dark:bg-indigo-950/30 border border-indigo-500/25">
+          <div class="font-bold text-indigo-800 dark:text-indigo-300 text-xs uppercase mb-1 flex items-center gap-1.5">
+            <i data-lucide="sparkles" class="w-4 h-4"></i> AI Decision Rationale:
+          </div>
+          <p id="modalAiReasoning" class="text-[var(--text-main)] leading-relaxed font-medium">
+            Customer has a strong payment history...
+          </p>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <div class="p-3 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border)]">
+            <div class="text-[var(--text-muted)] text-[10px]">Customer</div>
+            <div id="modalCustName" class="font-bold text-[var(--text-main)] mt-0.5">Rahul</div>
+          </div>
+          <div class="p-3 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border)]">
+            <div class="text-[var(--text-muted)] text-[10px]">Amount</div>
+            <div id="modalAmount" class="font-bold text-emerald-600 dark:text-emerald-400 font-mono mt-0.5">₹2,999</div>
+          </div>
+          <div class="p-3 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border)]">
+            <div class="text-[var(--text-muted)] text-[10px]">History</div>
+            <div id="modalCustHistory" class="font-bold text-[var(--text-main)] mt-0.5">8 wins, 0 fail</div>
+          </div>
+          <div class="p-3 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border)]">
+            <div class="text-[var(--text-muted)] text-[10px]">Failure Code</div>
+            <div id="modalFailureCode" class="font-bold text-rose-600 dark:text-rose-400 font-mono mt-0.5">INSUFFICIENT_FUNDS</div>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="font-bold text-[var(--text-main)]">Generated Communication Template:</span>
+            <button onclick="copyCommText()" class="text-xs text-indigo-600 dark:text-indigo-400 font-bold hover:underline">Copy Text</button>
+          </div>
+          <div id="modalCommPreview" class="p-3.5 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border)] font-mono text-[11px] text-[var(--text-main)] whitespace-pre-line max-h-36 overflow-y-auto">
+            Email / SMS template preview.
+          </div>
+        </div>
+
+        <div>
+          <span class="font-bold text-[var(--text-main)] block mb-1.5">Action Log Trail:</span>
+          <div id="modalAuditLogs" class="space-y-2 max-h-40 overflow-y-auto">
+            <!-- Logs -->
+          </div>
+        </div>
+
+      </div>
+
+      <div class="p-4 border-t border-[var(--border)] flex justify-end bg-[var(--bg-subtle)]">
+        <button onclick="closeDetailsModal()" class="btn-secondary-action">Close</button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL: SIMULATE PAYMENT WEBHOOK
+       ========================================================= -->
+  <div id="modalWebhook" class="modal-overlay hidden">
+    <div class="modal-dialog max-w-md">
+      
+      <div class="p-5 border-b border-[var(--border)] flex items-center justify-between bg-[var(--bg-subtle)]">
+        <div class="flex items-center space-x-2.5">
+          <div class="p-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400">
+            <i data-lucide="plus-circle" class="w-4 h-4"></i>
+          </div>
+          <h3 class="text-sm font-bold text-[var(--text-main)]">Simulate Failed Payment</h3>
+        </div>
+        <button onclick="closeWebhookModal()" class="p-1 rounded-md text-[var(--text-muted)] hover:text-[var(--text-main)]">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <form id="formWebhook" onsubmit="submitWebhook(event)" class="p-6 space-y-4 text-xs">
+        <div>
+          <label class="block text-[var(--text-main)] font-semibold mb-1">Customer Name</label>
+          <input type="text" id="whCustomer" required class="input-clean w-full" placeholder="e.g. Rahul">
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[var(--text-main)] font-semibold mb-1">Amount (₹)</label>
+            <input type="number" id="whAmount" required step="0.01" min="1" class="input-clean w-full font-mono" placeholder="2999">
+          </div>
+          <div>
+            <label class="block text-[var(--text-main)] font-semibold mb-1">Payment ID</label>
+            <input type="text" id="whPaymentId" required class="input-clean w-full font-mono" placeholder="PAY102">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[var(--text-main)] font-semibold mb-1">Failure Reason</label>
+          <select id="whFailureReason" class="input-clean w-full cursor-pointer">
+            <option value="insufficient_balance">insufficient_balance (Low Balance)</option>
+            <option value="expired_card">expired_card (Card Expired)</option>
+            <option value="bank_error">bank_error (Bank Server Down)</option>
+            <option value="otp_expired">otp_expired (OTP Timeout)</option>
+            <option value="card_limit_exceeded">card_limit_exceeded (Limit Exceeded)</option>
+            <option value="repeated_failures">repeated_failures (Multiple Declines)</option>
+            <option value="suspected_fraud">suspected_fraud (High Risk Flag)</option>
+            <option value="network_timeout">network_timeout (Gateway Timeout)</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[var(--text-main)] font-semibold mb-1">Past Successes</label>
+            <input type="number" id="whPrevSuccess" value="5" min="0" class="input-clean w-full font-mono">
+          </div>
+          <div>
+            <label class="block text-[var(--text-main)] font-semibold mb-1">Past Failures</label>
+            <input type="number" id="whPrevFail" value="0" min="0" class="input-clean w-full font-mono">
+          </div>
+        </div>
+
+        <div class="pt-3 flex justify-end space-x-2">
+          <button type="button" onclick="closeWebhookModal()" class="btn-secondary-action">Cancel</button>
+          <button type="submit" class="btn-primary-action">Simulate Ingestion</button>
+        </div>
+      </form>
+
+    </div>
+  </div>
+
+  <!-- TOAST CONTAINER -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 space-y-2"></div>
+
+  <!-- Main JavaScript File -->
+  <script src="/static/app.js"></script>
+</body>
+</html>
