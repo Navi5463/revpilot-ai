@@ -39,7 +39,7 @@ def decide_recovery_action(
     if retry_count >= 3:
         rationale = (
             f"Payment has already failed across {retry_count} prior attempts. "
-            "Recovery score degraded to {score}/100. Halting automated attempts to avoid gateway surcharge penalties."
+            f"Recovery score degraded to {score}/100. Halting automated attempts to avoid gateway surcharge penalties."
         )
         return RecoveryAction.STOP_RECOVERY, rationale, "None"
 
@@ -235,6 +235,29 @@ def analyze_payment_with_ai(
         failure_reason=failure_reason,
         payment_id=payment_id
     )
+
+    # Optional Gemini LLM Reasoning Enrichment
+    gemini_key = os.getenv("GEMINI_API_KEY", "")
+    if gemini_key:
+        try:
+            from google import genai
+            client = genai.Client(api_key=gemini_key)
+            prompt = (
+                f"You are RevPilot, an expert AI revenue recovery decision engine. "
+                f"A transaction of INR {amount:,.2f} for customer '{customer_name}' failed due to '{failure_reason}'. "
+                f"Customer history: {previous_successful_payments} past successes, {previous_failures} past failures. "
+                f"Current retry attempt: {retry_count}. RevPilot assigned recovery score {score}/100 and action {action.value}. "
+                f"Provide a concise, 2-sentence executive rationale explaining why this action maximizes revenue recovery and avoids payment gateway surcharges."
+            )
+            response = client.models.generate_content(
+                model="gemini-2.5-flash",
+                contents=prompt
+            )
+            if response and response.text:
+                rationale = response.text.strip()
+        except Exception:
+            # Fall back safely to deterministic rationale if API is unreachable or rate limited
+            pass
 
     return {
         "recovery_score": score,

@@ -107,3 +107,43 @@ def test_api_endpoints():
     assert res.status_code == 200
     batch_res = res.json()
     assert "total_processed" in batch_res
+
+    # 8. Re-analyze payment
+    res = client.post("/api/payments/TEST_PAY_999/analyze")
+    assert res.status_code == 200
+    analyzed = res.json()
+    assert "recovery_score" in analyzed
+
+    # 9. List Customers Directory
+    res = client.get("/api/payments/directory/customers")
+    assert res.status_code == 200
+    customers = res.json()
+    assert len(customers) > 0
+    assert "trust_tier" in customers[0]
+
+    # 10. List Audit Logs
+    res = client.get("/api/payments/directory/logs")
+    assert res.status_code == 200
+    logs = res.json()
+    assert len(logs) > 0
+
+    # 11. Generate Random Failure
+    res = client.post("/api/simulation/generate-random-failure")
+    assert res.status_code == 200
+    random_pay = res.json()
+    assert random_pay["id"].startswith("PAY_")
+
+    # 12. Advance all outcomes
+    res = client.post("/api/simulation/advance-all-outcomes")
+    assert res.status_code == 200
+    adv_res = res.json()
+    assert "processed_count" in adv_res
+
+    # 13. Ingest Duplicate Payment (should fail with 400)
+    res = client.post("/api/payments/ingest", json=new_pay)
+    assert res.status_code == 400
+
+    # 14. Delete payment
+    res = client.delete("/api/payments/TEST_PAY_999")
+    assert res.status_code == 200
+
